@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from django.http import HttpResponseRedirect
 # <HINT> Import any new Models here
-from .models import Course, Enrollment
+from .models import Course, Enrollment, Question, Choice, Submission
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
@@ -134,3 +134,77 @@ def extract_answers(request):
 
 
 
+
+
+def submit(request, course_id):
+    if not request.user.is_authenticated:
+        return redirect('onlinecourse:login')
+
+    course = get_object_or_404(Course, pk=course_id)
+    enrollment = get_object_or_404(
+        Enrollment, user=request.user, course=course
+    )
+
+    submission = Submission.objects.create(enrollment=enrollment)
+    selected_ids = extract_answers(request)
+    choices = Choice.objects.filter(
+        id__in=selected_ids, question__course=course
+    )
+    submission.choices.add(*choices)
+
+    return redirect(
+        'onlinecourse:show_exam_result',
+        course_id=course.id,
+        submission_id=submission.id
+    )
+
+
+def show_exam_result(request, course_id, submission_id):
+    if not request.user.is_authenticated:
+        return redirect('onlinecourse:login')
+
+    course = get_object_or_404(Course, pk=course_id)
+    submission = get_object_or_404(
+        Submission,
+        pk=submission_id,
+        enrollment__user=request.user,
+        enrollment__course=course
+    )
+
+    questions = Question.objects.filter(course=course)
+    total_marks = sum(q.grade for q in questions)
+    earned_marks = 0
+    question_results = []
+
+    for question in questions:
+        correct_ids = set(
+            question.choice_set.filter(is_correct=True)
+            .values_list('id', flat=True)
+        )
+        selected = list(submission.choices.filter(question=question))
+        selected_ids = {choice.id for choice in selected}
+        is_correct = bool(correct_ids) and selected_ids == correct_ids
+
+        if is_correct:
+            earned_marks += question.grade
+
+        question_results.append({
+            'question': question,
+            'choices': question.choice_set.all(),
+            'selected_choices': selected,
+            'is_correct': is_correct,
+            'grade': question.grade,
+        })
+
+    grade = earned_marks * 100 / total_marks if total_marks else 0
+
+    context = {
+        'course': course,
+        'submission': submission,
+        'grade': grade,
+        'question_results': question_results,
+    }
+
+    return render(
+        request, 'onlinecourse/exam_result_bootstrap.html', context
+    )
