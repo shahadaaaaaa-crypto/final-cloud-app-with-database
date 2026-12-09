@@ -106,7 +106,7 @@ class Enrollment(models.Model):
 # Question model
 class Question(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE)
-    content = models.CharField(max_length=200)
+    question_text = models.CharField(max_length=200)
     grade = models.IntegerField(default=50)
 
     def is_get_score(self, selected_ids):
@@ -116,17 +116,17 @@ class Question(models.Model):
         return set(correct_ids) == set(selected_ids)
 
     def __str__(self):
-        return f"Question: {self.content}"
+        return f"Question: {self.question_text}"
 
 
 # Choice model
 class Choice(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE)
-    content = models.CharField(max_length=200)
+    choice_text = models.CharField(max_length=200)
     is_correct = models.BooleanField(default=False)
 
     def __str__(self):
-        return f"Choice: {self.content}"
+        return f"Choice: {self.choice_text}"
 
 
 # Submission model
